@@ -36,7 +36,9 @@ On first launch you'll see the **Setup** screen:
 
 The app validates the credentials by minting a gateway token, stores them **encrypted** on your
 machine, and starts pulling your first snapshot. A thin progress bar at the top shows the sync
-running; controls appear within seconds and resources fill in behind them.
+running. Controls and resources appear together as each account finishes. If a connector,
+control catalog, posture or resource request reaches the pagination limit before its final
+page, the refresh reports an error at `/api/sync/state` and keeps the affected account's saved data.
 
 To change credentials or switch platform later, click the **⚙ Settings** gear (top-right), re-enter
 your password, and **Save & refresh**.

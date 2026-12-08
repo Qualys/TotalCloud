@@ -4,13 +4,11 @@ Flow
 ----
 1. Load creds → mint a gateway JWT.
 2. Enumerate cloud accounts (paged per-CSP connector lists). CSPM only — no Kubernetes/KSPM.
-3. Per (account, csp): fetch the control catalog + the account's paged posture; for every FAILING
-   control, fetch its paged resources (result FAIL, plus recently-fixed PASS rows for the lifecycle
-   stats). Parse against the LIVE CloudView shapes (no arn; evaluationDates captured).
-4. replace_day() writes TODAY's rows, then prune >30 days.
+3. Fetch each account's paged posture and the passing and failing resources for eligible controls.
+4. Save each account's posture and resources together, then prune >30 days.
 
-User-driven (the Refresh button). A CSP whose controls/posture endpoint errors is skipped, not
-fatal. A module lock makes overlapping refreshes safe.
+User-driven (the Refresh button). Reaching the pagination limit on a required fetch stops the
+refresh. A module lock makes overlapping refreshes safe.
 """
 
 from __future__ import annotations
@@ -74,41 +72,34 @@ def run_sync(progress_cb: Optional[Callable[[str], None]] = None) -> Dict:
         db.set_setting("last_sync_accounts", str(len(accounts)))
         db.set_setting("demo_mode", "0")
 
-        # Two-pass incremental sync so the dashboard renders partial data as the sweep progresses
-        # (the frontend polls /api/controls + /api/resources while syncing).
-        #
-        #   Pass 1 (fast — one paged call per account): write each account's CONTROL posture the
-        #   moment it's fetched → the Controls view lights up account by account within seconds.
-        #   Pass 2 (slow — one call per control WITH resources): fetch + write each account's
-        #   resources (both PASS and FAIL) → the Resource view fills in behind.
+        # Publish each account only after its paginated fetches finish. The dashboard
+        # can show completed accounts while the rest of the refresh is still running.
         total_p = total_r = 0
         control_idx_cache: Dict[str, Dict] = {}
-        scanned_by_acct: List[tuple] = []  # (csp, account_id, [(control_id, criticality), ...])
+        resource_providers = set()
         n = len(accounts)
 
         for i, acct in enumerate(accounts, 1):
             csp, account_id = acct["csp"], acct["id"]
             report(f"Posture [{i}/{n}] {csp} · {account_id}")
             prows, scanned = _collect_posture(gw, jwt, csp, account_id, control_idx_cache)
-            if prows:
-                total_p += db.write_account_posture(snapshot_date, account_id, csp, prows)
-                db.set_setting("last_sync", datetime.now().isoformat())
+            if not prows:
+                continue
+            rrows = None
             if scanned:
-                scanned_by_acct.append((csp, account_id, scanned))
-
-        m = len(scanned_by_acct)
-        for j, (csp, account_id, scanned) in enumerate(scanned_by_acct, 1):
-            report(f"Resources [{j}/{m}] {csp} · {account_id}")
-            rrows = _collect_resources(gw, jwt, csp, account_id, scanned)
-            # Always write (even empty) so a re-refresh clears stale resources for this account.
-            total_r += db.write_account_resources(snapshot_date, account_id, csp, rrows)
+                report(f"Resources [{i}/{n}] {csp} · {account_id}")
+                rrows = _collect_resources(gw, jwt, csp, account_id, scanned)
+                resource_providers.add(csp)
+            counts = db.write_account_snapshot(snapshot_date, account_id, csp, prows, rrows)
+            total_p += counts["posture_rows"]
+            total_r += counts["resource_rows"]
             db.set_setting("last_sync", datetime.now().isoformat())
 
-        # Pass 3 — Qualys's OWN asset tags. They live on the resource-INVENTORY API (the evaluations
+        # Qualys's OWN asset tags live on the resource-INVENTORY API (the evaluations
         # response carries only the provider's cloudTags), which is keyed by resource TYPE and spans
-        # all accounts — so it runs once per CSP, after pass 2 has written the rows whose resource
+        # all accounts — so it runs once per CSP, after the refresh has written the rows whose resource
         # types tell us which inventory endpoints to call. Best-effort: failures leave tags blank.
-        for csp in sorted({c for c, _a, _s in scanned_by_acct}):
+        for csp in sorted(resource_providers):
             _attach_qualys_tags(gw, jwt, csp, snapshot_date, report)
 
         pruned = db.prune()
@@ -148,10 +139,9 @@ def _attach_qualys_tags(gw: str, jwt: str, csp: str, snapshot_date: str, report)
 
 def _collect_posture(gw: str, jwt: str, csp: str, account_id: str,
                      control_idx_cache: Dict[str, Dict]):
-    """Pass 1 — fetch ONE account's control posture (fast). Returns (posture_rows, scanned) where
-    `scanned` is a list of (control_id, criticality) to fetch resources for in pass 2 — EVERY control
-    with resources (total>0), so the Resource view gets both passing and failing resources. Returns
-    ([], []) on a posture error so the caller can skip the account without aborting the sweep."""
+    """Fetch one account's control posture. Returns (posture_rows, scanned) where
+    `scanned` identifies controls with resources, up to the per-account control limit.
+    Other posture fetch errors skip the account, but a pagination limit stops the refresh."""
     posture_rows: List[Dict] = []
     scanned: List[tuple] = []
 
@@ -161,6 +151,8 @@ def _collect_posture(gw: str, jwt: str, csp: str, account_id: str,
     catalog = control_idx_cache[csp]
     try:
         evals = qualys.cspm_posture(gw, jwt, csp, account_id)
+    except qualys.PaginationLimitError:
+        raise
     except Exception as e:  # noqa: BLE001
         logger.warning("posture fetch failed for %s/%s: %s — skipping account", csp, account_id, e)
         return [], []
@@ -185,13 +177,15 @@ def _collect_posture(gw: str, jwt: str, csp: str, account_id: str,
 
 
 def _collect_resources(gw: str, jwt: str, csp: str, account_id: str, scanned: List[tuple]):
-    """Pass 2 — fetch resources for ONE account's scanned controls (slow: one call per control).
+    """Fetch resources for one account's scanned controls.
     Stores BOTH passing and failing resources for full pass/fail coverage. Cloud tags ride along
-    here; Qualys's own asset tags are a separate source and get attached in pass 3."""
+    here; Qualys's own asset tags are attached after the account snapshots are saved."""
     resource_rows: List[Dict] = []
     for cid, criticality in scanned:
         try:
             raw_resources = qualys.cspm_posture_resources(gw, jwt, csp, account_id, cid)
+        except qualys.PaginationLimitError:
+            raise
         except Exception as e:  # noqa: BLE001
             logger.warning("resource fetch failed %s/%s/%s: %s", csp, account_id, cid, e)
             raw_resources = []

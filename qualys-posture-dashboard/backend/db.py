@@ -243,21 +243,17 @@ def replace_day(d: str, posture_rows: List[Dict], resource_rows: List[Dict]) -> 
     return {"posture_rows": p, "resource_rows": r}
 
 
-def write_account_posture(d: str, account: str, csp: str, posture_rows: List[Dict]) -> int:
-    """Replace ONE account's control-posture slice for TODAY (leaves its resource_findings intact).
-    The incremental sync calls this in a fast first pass so the Controls view lights up account by
-    account within seconds — latest_date() flips to `d` after the first account writes."""
+def write_account_snapshot(d: str, account: str, csp: str, posture_rows: List[Dict],
+                           resource_rows: Optional[List[Dict]]) -> Dict[str, int]:
+    """Replace an account's posture and any refreshed resources in one transaction."""
     with connect() as c:
         c.execute("DELETE FROM posture_daily WHERE date=? AND account=? AND csp=?", (d, account, csp))
-        return _upsert_posture(c, posture_rows, d)
-
-
-def write_account_resources(d: str, account: str, csp: str, resource_rows: List[Dict]) -> int:
-    """Replace ONE account's resource-findings slice for TODAY (leaves its posture_daily intact).
-    Called in the slower second pass; the Resource view fills in behind the Controls view."""
-    with connect() as c:
-        c.execute("DELETE FROM resource_findings WHERE date=? AND account=? AND csp=?", (d, account, csp))
-        return _upsert_resources(c, resource_rows, d)
+        p = _upsert_posture(c, posture_rows, d)
+        r = 0
+        if resource_rows is not None:
+            c.execute("DELETE FROM resource_findings WHERE date=? AND account=? AND csp=?", (d, account, csp))
+            r = _upsert_resources(c, resource_rows, d)
+    return {"posture_rows": p, "resource_rows": r}
 
 
 def prune(retention_days: int = RETENTION_DAYS) -> int:
