@@ -49,22 +49,23 @@ _TAGS_WIDTH = 45
 _DEFAULT_WIDTH = 18
 
 
-def _clean(v) -> str:
-    """Strip Excel-illegal control characters and enforce the cell length cap."""
+def _clean(v, *, plain_text=False) -> str:
+    """Normalize text for Excel, preserving content already converted to plain text."""
     if v is None:
         return ""
-    s = _CTRL_RE.sub(" ", str(v)).strip()
+    s = db.strip_html(v) if isinstance(v, str) and not plain_text else str(v)
+    s = _CTRL_RE.sub(" ", s).strip()
     if len(s) > _MAX_CELL:
         s = s[: _MAX_CELL - 1] + "…"
     return s
 
 
-def _safe(v):
+def _safe(v, *, plain_text=False):
     """Numbers pass through; text that Excel would read as a formula is prefixed with an
     apostrophe-free zero-width guard (a leading space) so nothing is auto-evaluated."""
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return v
-    s = _clean(v)
+    s = _clean(v, plain_text=plain_text)
     return " " + s if s[:1] in ("=", "+", "-", "@") else s
 
 
@@ -147,7 +148,8 @@ def _resources_rows(f: Dict, rem: _Remediation):
         for c in hits:
             text = rem.manual(c["control_id"], c["csp"])
             if text:
-                blocks.append(f'[{c["control_id"]}] {c["control_name"]} — {text}')
+                control_name = db.strip_html(c["control_name"])
+                blocks.append(f'[{c["control_id"]}] {control_name} — {text}')
         rows.append([e["resource_id"], e["account"], e["account_name"], e["resource_type"],
                      e["region"], e["csp"], e["result"], e["status"], e["top_severity"],
                      e["failing_controls"], e["passing_controls"], ", ".join(e.get("services") or []),
@@ -176,10 +178,11 @@ def build(view: str, filters: Dict) -> Tuple[bytes, str]:
     ws = wb.active
     ws.title = view.capitalize()
     ws.append(header)
-    for r in rows:
-        ws.append([_safe(v) for v in r])
-
     rem_col = len(header)
+    for r in rows:
+        # Remediation is stored as plain text, including literal angle brackets.
+        ws.append([_safe(v, plain_text=i == rem_col) for i, v in enumerate(r, start=1)])
+
     for i, name in enumerate(header, start=1):
         letter = get_column_letter(i)
         ws.column_dimensions[letter].width = (

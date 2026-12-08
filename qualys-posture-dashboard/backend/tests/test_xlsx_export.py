@@ -16,7 +16,7 @@ class XlsxExportTests(unittest.TestCase):
             "account": "example",
             "csp": "AWS",
             "control_id": "123",
-            "control_name": "Example control",
+            "control_name": "<b>Example control</b>",
             "failed": 1,
             "total": 1,
         }
@@ -36,5 +36,9 @@ class XlsxExportTests(unittest.TestCase):
                         rows = list(workbook.active.values)
                         rem = rows[1][rows[0].index("Manual remediation")]
                         self.assertIn("Enter <team-name> in the Owner field.", rem)
+                        if view == "resources":
+                            self.assertIn("[123] Example control —", rem)
+                        else:
+                            self.assertEqual(rows[1][rows[0].index("Control")], "Example control")
                     finally:
                         workbook.close()
