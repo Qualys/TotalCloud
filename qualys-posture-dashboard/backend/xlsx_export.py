@@ -50,11 +50,10 @@ _DEFAULT_WIDTH = 18
 
 
 def _clean(v) -> str:
-    """HTML → plain text, strip Excel-illegal control chars, truncate to the cell cap."""
+    """Strip Excel-illegal control characters and enforce the cell length cap."""
     if v is None:
         return ""
-    s = db.strip_html(v) if isinstance(v, str) else str(v)
-    s = _CTRL_RE.sub(" ", s).strip()
+    s = _CTRL_RE.sub(" ", str(v)).strip()
     if len(s) > _MAX_CELL:
         s = s[: _MAX_CELL - 1] + "…"
     return s
@@ -79,7 +78,7 @@ class _Remediation:
         key = (str(csp or "").upper(), str(control_id))
         if key not in self._cache:
             rem = db.get_control_remediation(key[1], key[0]) or {}
-            self._cache[key] = _clean(rem.get("manual") or "")
+            self._cache[key] = rem.get("manual") or ""
         return self._cache[key]
 
 
