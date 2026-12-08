@@ -152,7 +152,10 @@ def get_schedule():
 @app.post("/api/schedule")
 def set_schedule(body: Schedule):
     """Save the in-app auto-refresh schedule (persisted; applied by the background scheduler)."""
-    return scheduler_mod.set_schedule(body.model_dump())
+    try:
+        return scheduler_mod.set_schedule(body.model_dump())
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 # ── data views ───────────────────────────────────────────────────────────────
