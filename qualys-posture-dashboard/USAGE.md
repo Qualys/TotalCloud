@@ -267,6 +267,9 @@ tick *Refresh automatically on a schedule*, choose **Every day at HH:MM** or **E
 the machine was off at the scheduled moment). This works whenever the app is running — including when
 started with `python run.py start` or as a login service (§ above).
 
+Use a valid 24-hour time for an enabled daily schedule. If an earlier version saved an invalid
+daily time, the scheduler uses 06:00 local time until you save a valid time.
+
 **Alternative — OS-level cron/Task Scheduler** (e.g. if you don't keep the app running, or prefer the
 OS to drive it). The server must be up; hit the sync endpoint:
 
