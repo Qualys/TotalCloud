@@ -266,6 +266,7 @@ def get_excluded_folders_from_file():
 def get_gcp_enabled_services(project_id):
     """ Get the list of enabled services for the specified Project """
     gcp_enabled_services = []
+    client = None
     try:
         client = googleapiclient.discovery.build('serviceusage', 'v1', **google_api_config)
         request = client.services().list(parent='projects/' + project_id, filter='state:ENABLED')
@@ -280,7 +281,9 @@ def get_gcp_enabled_services(project_id):
                 request = None
     except Exception as ex:  # pylint: disable=broad-exception-caught
         error_print(ex, project_id)
-    client.close()
+    finally:
+        if client is not None:
+            client.close()
     gcp_enabled_services.sort()
     verbose_print(f"gcp_enabled_services: {gcp_enabled_services}")
     return gcp_enabled_services
