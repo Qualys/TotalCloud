@@ -64,6 +64,10 @@ class QualysError(RuntimeError):
         self.code = code
 
 
+class PaginationLimitError(QualysError):
+    """A paginated response did not finish within the request limit."""
+
+
 def _ssl_ctx(url: str):
     """SSL context. ENG/QA pods serve self-signed certs → drop verification only for a qualys-owned
     `.eng.` host / *.qualys.dev, or when QPD_INSECURE_SSL is set. Commercial pods keep full
@@ -109,7 +113,8 @@ def _get(gw: str, jwt: str, path: str, timeout: int = 45) -> object:
 def _get_paged(gw: str, jwt: str, base_path: str, page_size: int = 300,
                page_param: str = "pageNo", content_key: str = "content") -> List[Dict]:
     """Walk a Spring-paged endpoint (content/totalPages/last/number) and return all items.
-    Stops when `last is True`, when number+1 >= totalPages, or when a page is empty."""
+    Stops when `last is True`, when number+1 >= totalPages, or when a page is empty.
+    Raises if none of those conditions is reached before the safety limit."""
     items: List[Dict] = []
     page = 0
     while page < _MAX_PAGES:
@@ -135,6 +140,9 @@ def _get_paged(gw: str, jwt: str, base_path: str, page_size: int = 300,
         if not content:
             break
         page += 1
+    else:
+        endpoint = base_path.split("?", 1)[0]
+        raise PaginationLimitError(f"Qualys pagination limit of {_MAX_PAGES} pages reached for {endpoint}.")
     return items
 
 
@@ -168,6 +176,8 @@ def list_accounts(gw: str, jwt: str, csp: str) -> List[Dict[str, str]]:
         return []
     try:
         rows = _get_paged(gw, jwt, f"/cloudview-api/rest/v1/{csp.lower()}/connectors", page_size=50)
+    except PaginationLimitError:
+        raise
     except Exception as e:  # noqa: BLE001
         logger.warning("connector list failed (%s): %s — skipping", csp, e)
         return []
@@ -193,6 +203,8 @@ def fetch_cspm_controls(gw: str, jwt: str, csp: str) -> List[Dict]:
     try:
         return _get_paged(gw, jwt, f"/cloudview-api/rest/v1/controls/metadata/list?filter=provider%3A{csp.upper()}",
                           page_size=1000, content_key="control")
+    except PaginationLimitError:
+        raise
     except Exception as e:  # noqa: BLE001
         logger.warning("CSPM controls fetch error (%s): %s — skipping csp", csp, e)
         return []
