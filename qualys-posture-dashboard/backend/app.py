@@ -112,6 +112,8 @@ def status():
         "username": db.get_setting("qualys_username") if creds else None,
         "last_sync": db.get_setting("last_sync"),
         "last_sync_accounts": db.get_setting("last_sync_accounts"),
+        "last_sync_note": db.get_setting("last_sync_note"),   # why a sync produced no data, if so
+        "last_sync_error": sync_mod.sync_state().get("error"),
         "demo_mode": db.get_setting("demo_mode") == "1",
         "latest_snapshot": db.latest_date(),
         "accounts": db.distinct_accounts(),
