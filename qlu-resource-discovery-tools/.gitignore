@@ -1,8 +1,6 @@
-# Run output
 *-resources.csv
 *-resources-log.csv
 *-errors-log.txt
 
-# Your input lists (real account, project and subscription IDs)
 projects.txt
 subscriptions.txt

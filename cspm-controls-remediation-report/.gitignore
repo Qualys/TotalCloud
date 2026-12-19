@@ -1,6 +1,4 @@
-# Credentials: never commit
 .config
 config.json
 
-# Generated reports
 reports/
