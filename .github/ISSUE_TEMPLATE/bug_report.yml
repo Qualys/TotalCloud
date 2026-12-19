@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in one of the tools doesn't work as described.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this.
+
+        Please don't paste credentials, tokens, account or subscription IDs, IP addresses or other data from your environment. For a security vulnerability, use **Report a security vulnerability** instead of a public issue.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options:
+        - "AWS Snapshot Based Assessment"
+        - "Cloud Native Security Integrations"
+        - "Connectors"
+        - "FlexScan"
+        - "TotalCloud CSPM Splunk Integration"
+        - "cspm-controls-remediation-report"
+        - "qlu-resource-discovery-tools"
+        - "qualys-posture-dashboard"
+        - "scan-lambda-using-qscanner"
+        - "tc-unified-deployment"
+        - "Other / not sure"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Tool version or commit, if you know it.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output
+      description: Remove any credentials, IDs or addresses before pasting.
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: e.g. macOS 15, Python 3.12, AWS

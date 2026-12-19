@@ -1,0 +1,31 @@
+name: Close outside pull requests
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+  issues: write
+
+jobs:
+  close:
+    if: >-
+      github.event.pull_request.user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close with a pointer to Issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          perm=$(gh api "repos/$REPO/collaborators/$AUTHOR/permission" --jq .permission 2>/dev/null || echo unknown)
+          case "$perm" in
+            admin|maintain|write) echo "Author has $perm access; leaving the pull request open."; exit 0 ;;
+            unknown) echo "Could not read the author's access; leaving the pull request open."; exit 0 ;;
+          esac
+          gh pr close "$PR" --repo "$REPO" --comment "Thanks for your interest in this project. We don't accept pull requests from outside the maintainer team, so this one has been closed automatically. Please open an issue describing the problem or improvement instead: $SERVER/$REPO/issues/new/choose. We review every issue. For a security problem, please report it privately: $SERVER/$REPO/security/advisories/new"
