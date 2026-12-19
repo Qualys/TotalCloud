@@ -1,4 +1,3 @@
-# Local data and secrets: never commit
 backend/data/
 data/
 *.db
@@ -6,11 +5,7 @@ data/
 *.db-shm
 secret.key
 
-# Frontend build cache
 frontend/.tsbuild/
-# frontend/dist/ is committed on purpose: the pre-built UI lets the app run without Node/npm.
-# Rebuild it with `cd frontend && npm ci && npm run build` only when the frontend source changes.
 
-# Background-mode runtime
 .qpd.pid
 qpd.log
