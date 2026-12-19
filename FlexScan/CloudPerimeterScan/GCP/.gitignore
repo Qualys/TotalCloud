@@ -1,0 +1,2 @@
+# Credentials: copy config.example.json to config.json and fill it in. Never commit config.json.
+config.json

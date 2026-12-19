@@ -22,7 +22,7 @@ All configurations are controlled through `terraform.tfvars` and `variables.tf`.
 ├── variables.tf
 ├── provider.tf
 ├── outputs.tf
-├── terraform.tfvars
+├── terraform.tfvars.example   # copy to terraform.tfvars (git-ignored) and edit
 └── README.md
 ```
 
@@ -52,7 +52,7 @@ aws configure --profile <your-aws-profile>
 
 ## 2. Configuring `terraform.tfvars`
 
-Below is an explanation of each variable defined in `variables.tf`. Update values as required before deployment.
+Copy the template first: `cp terraform.tfvars.example terraform.tfvars` (`terraform.tfvars` is git-ignored). Below is an explanation of each variable defined in `variables.tf`. Update values as required before deployment.
 
 ---
 
