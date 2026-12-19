@@ -42,17 +42,25 @@ def set_schedule(patch: dict) -> dict:
     for k in DEFAULT:
         if k in patch:
             merged[k] = patch[k]
+    if merged["enabled"] and merged["mode"] != "interval":
+        try:
+            _parse_daily_time(merged["time"])
+        except (TypeError, ValueError):
+            raise ValueError("Daily refresh time must be a valid 24-hour time (HH:MM).") from None
     db.set_setting("schedule", json.dumps(merged))
     return merged
 
 
+def _parse_daily_time(value: str) -> datetime:
+    return datetime.strptime(value, "%H:%M")
+
+
 def _due_daily(cfg: dict, now: datetime) -> bool:
     try:
-        hh, mm = (cfg.get("time") or "06:00").split(":")
-        hh, mm = int(hh), int(mm)
+        at = _parse_daily_time(cfg.get("time", DEFAULT["time"]))
     except (ValueError, TypeError):
-        hh, mm = 6, 0
-    scheduled = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        at = _parse_daily_time(DEFAULT["time"])
+    scheduled = now.replace(hour=at.hour, minute=at.minute, second=0, microsecond=0)
     if now < scheduled:
         return False
     return db.get_setting("schedule_last_run") != now.date().isoformat()

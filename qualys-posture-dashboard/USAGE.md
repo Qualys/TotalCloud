@@ -38,6 +38,11 @@ The app validates the credentials by minting a gateway token, stores them **encr
 machine, and starts pulling your first snapshot. A thin progress bar at the top shows the sync
 running; controls appear within seconds and resources fill in behind them.
 
+If a list from Qualys is longer than the page limit, the refresh never saves it as if it were
+complete. A connector list that is too long stops the refresh. For a control catalog, posture or
+resource list, the affected accounts keep their previously saved data, the other accounts refresh
+normally, and `/api/status` explains which accounts were skipped in `last_sync_note`.
+
 To change credentials or switch platform later, click the **⚙ Settings** gear (top-right), re-enter
 your password, and **Save & refresh**.
 
@@ -266,6 +271,9 @@ tick *Refresh automatically on a schedule*, choose **Every day at HH:MM** or **E
 **Save schedule**. A background thread inside the app runs the refresh at that time (it catches up if
 the machine was off at the scheduled moment). This works whenever the app is running — including when
 started with `python run.py start` or as a login service (§ above).
+
+Use a valid 24-hour time for an enabled daily schedule. If an earlier version saved an invalid
+daily time, the scheduler uses 06:00 local time until you save a valid time.
 
 **Alternative — OS-level cron/Task Scheduler** (e.g. if you don't keep the app running, or prefer the
 OS to drive it). The server must be up; hit the sync endpoint:
