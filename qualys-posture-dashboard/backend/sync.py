@@ -96,6 +96,20 @@ def run_sync(progress_cb: Optional[Callable[[str], None]] = None) -> Dict:
             if scanned:
                 scanned_by_acct.append((csp, account_id, scanned))
 
+        # Diagnostic summary for the common "dashboard is empty" case: accounts were found but Qualys
+        # returned no CSPM posture for any of them. Persist a human note so the UI/API can explain it
+        # instead of a bare "No snapshot yet".
+        if n > 0 and total_p == 0:
+            note = (f"Enumerated {n} connector account(s) but Qualys returned 0 CSPM evaluations. "
+                    "Likely causes: the connectors have only AssetView enabled (not CSPM / Cloud "
+                    "Security Posture Management), CSPM is enabled but no evaluation has completed "
+                    "yet, or this user lacks CloudView/CSPM API access. See app.log for per-account "
+                    "and HTTP details.")
+            logger.warning("sync: %s", note)
+            db.set_setting("last_sync_note", note)
+        else:
+            db.set_setting("last_sync_note", "")
+
         m = len(scanned_by_acct)
         for j, (csp, account_id, scanned) in enumerate(scanned_by_acct, 1):
             report(f"Resources [{j}/{m}] {csp} · {account_id}")
@@ -116,10 +130,13 @@ def run_sync(progress_cb: Optional[Callable[[str], None]] = None) -> Dict:
 
         summary = {"ok": True, "date": snapshot_date, "accounts": n,
                    "posture_rows": total_p, "resource_rows": total_r, "pruned": pruned}
+        logger.info("sync summary: accounts=%d posture_rows=%d resource_rows=%d pruned=%d",
+                    n, total_p, total_r, pruned)
         report("Done")
         return summary
     except Exception as e:  # noqa: BLE001
         _STATE["error"] = str(e)
+        logger.exception("sync failed")
         raise
     finally:
         _STATE["running"] = False
@@ -164,6 +181,9 @@ def _collect_posture(gw: str, jwt: str, csp: str, account_id: str,
     except Exception as e:  # noqa: BLE001
         logger.warning("posture fetch failed for %s/%s: %s — skipping account", csp, account_id, e)
         return [], []
+    # Per-account visibility: how many evaluations Qualys returned. 0 here (across every account) is
+    # exactly what produces an empty dashboard — log it so the cause is obvious in app.log.
+    logger.info("posture %s/%s: %d evaluation(s) returned", csp, account_id, len(evals))
 
     for raw_ev in evals:
         ev = qualys.parse_posture_eval(raw_ev)

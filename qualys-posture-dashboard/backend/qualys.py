@@ -101,8 +101,22 @@ def resolve_gateway(gateway_or_pod: str) -> str:
 def _get(gw: str, jwt: str, path: str, timeout: int = 45) -> object:
     req = urllib.request.Request(
         f"{gw}{path}", headers={"Authorization": "Bearer " + jwt, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx(gw)) as r:
-        raw = r.read().decode()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx(gw)) as r:
+            raw = r.read().decode()
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read().decode()[:300]
+        except Exception:  # noqa: BLE001
+            pass
+        # Log the FULL reason here (code + response body) so an entitlement/permission failure is
+        # diagnosable from app.log even though the caller swallows it to keep the sweep going.
+        logger.warning("GET %s -> HTTP %s %s", path, e.code, body)
+        raise QualysError(f"HTTP {e.code} on {path}: {body}", e.code) from None
+    except urllib.error.URLError as e:
+        logger.warning("GET %s -> network error: %s", path, e.reason)
+        raise QualysError(f"Network error on {path}: {e.reason}", 0) from None
     return json.loads(raw) if raw.strip() else {}
 
 

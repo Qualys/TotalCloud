@@ -90,6 +90,20 @@ See [USAGE.md](./USAGE.md) for a fuller walkthrough.
 These are created on first run and are excluded from version control by `.gitignore`. To reset
 completely, stop the app and delete the `backend/data/` folder.
 
+## If the dashboard stays empty
+
+Run the diagnostic on the machine where the dashboard is installed. It uses the credentials saved
+in the app, prints no passwords or tokens, and shows per account how many CSPM evaluations Qualys
+returns and any HTTP error:
+
+```bash
+python3 diagnose.py
+```
+
+Zero evaluations for every account usually means the connectors have only asset inventory enabled
+(not CSPM), no evaluation has completed yet, or the user lacks CSPM API access. The status API and
+`backend/data/app.log` also record why the last refresh produced no data.
+
 ## Upgrading
 
 Your history and stored credentials live in `backend/data/`, which is not part of the release, so
@@ -139,4 +153,4 @@ cd frontend && npm ci && npm run build
 
 Yash Jhunjhunwala (Lead SME, Cloud Security)
 Project: Qualys Posture Dashboard
-Last updated: November 2026
+Last updated: December 2026
