@@ -39,7 +39,7 @@ This script automates the process of fetching Qualys CloudView connectors and la
 
 ## Configuration
 
-1. Create a `config.json` file in the root directory with the following content:
+1. Copy `config.example.json` to `config.json` (git-ignored) and fill in your values:
     ```json
     {
         "username": "your_username",
