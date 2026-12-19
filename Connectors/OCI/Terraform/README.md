@@ -14,7 +14,7 @@ This repository contains Terraform configuration files to create an IAM user, IA
 - **`outputs.tf`**: Defines output values.
 - **`variables.tf`**: Declares input variables.
 - **`provider.tf`**: Configures the OCI provider.
-- **`terraform.tfvars`**: Contains variable values for deployment.
+- **`terraform.tfvars.example`**: Template for your variable values (copy it to `terraform.tfvars`, which is git-ignored).
 
 ## Configuration
 
@@ -24,7 +24,7 @@ This repository contains Terraform configuration files to create an IAM user, IA
    cd TotalCloud/Connectors/OCI/Terraform/
 
 2. **Update terraform.tfvars** :
-- Edit the terraform.tfvars file with your OCI details:
+- Copy the template, then edit `terraform.tfvars` with your OCI details (`cp terraform.tfvars.example terraform.tfvars`):
    ```bash
    home_region     = "us-ashburn-1"  # Update with your OCI region
    tenancy_id       = "ocid1.tenancy.oc1..aaaaaaaax2gwhq3hasgdahkdasdgasdar6kx......"  # Update with your Tenancy OCID

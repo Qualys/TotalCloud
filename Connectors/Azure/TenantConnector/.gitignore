@@ -1,8 +1,7 @@
-# Credentials — never commit
+# Credentials: copy config.example.json to config.json. Never commit config.json.
 config.json
-.env
 
-# Output files
+# Run output (connector inventories, state and reports)
 logs/
 connector_state_*.csv
 connector_delete_*.csv
@@ -10,13 +9,3 @@ connector_orphans_*.csv
 connector_restore_*.csv
 connector_report_*.json
 connectors.csv
-
-# Live test run output (contains logs, CSVs, and per-test config.json with credentials)
-_lt_run_*/
-_live_test.py
-.claude/
-
-# Python
-__pycache__/
-*.pyc
-.venv/

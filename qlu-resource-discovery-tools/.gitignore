@@ -1,13 +1,8 @@
-# Output files — generated at runtime, not for version control
+# Run output
 *-resources.csv
 *-resources-log.csv
 *-errors-log.txt
 
-# Input files with real account/project/subscription IDs
+# Your input lists (real account, project and subscription IDs)
 projects.txt
 subscriptions.txt
-
-# Python
-__pycache__/
-*.pyc
-.venv/

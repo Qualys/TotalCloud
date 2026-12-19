@@ -1,14 +1,6 @@
-# Credentials — never commit these
+# Credentials: never commit
 .config
 config.json
 
-# Generated output
+# Generated reports
 reports/
-
-# Python
-.venv/
-__pycache__/
-*.pyc
-
-# macOS
-.DS_Store

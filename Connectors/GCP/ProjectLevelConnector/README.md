@@ -23,7 +23,7 @@ git clone https://github.com/Qualys/TotalCloud.git
 cd TotalCloud/Connectors/GCP/ProjectLevelConnector/Terraform
 ```
 
-1. Edit `terraform.tfvars` with your project ID:
+1. Copy `terraform.tfvars.example` to `terraform.tfvars` (git-ignored) and set your project ID:
    ```hcl
    project_id = "your-gcp-project-id"
    ```
