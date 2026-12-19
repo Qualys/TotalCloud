@@ -7,10 +7,12 @@ Flow
 3. Per (account, csp): fetch the control catalog + the account's paged posture; for every FAILING
    control, fetch its paged resources (result FAIL, plus recently-fixed PASS rows for the lifecycle
    stats). Parse against the LIVE CloudView shapes (no arn; evaluationDates captured).
-4. replace_day() writes TODAY's rows, then prune >30 days.
+4. Write TODAY's rows account by account, then prune >30 days.
 
 User-driven (the Refresh button). A CSP whose controls/posture endpoint errors is skipped, not
-fatal. A module lock makes overlapping refreshes safe.
+fatal. If a paged list is longer than the page limit, the connector list aborts the refresh;
+otherwise only the affected account's data is left as previously saved, and the refresh reports it.
+A module lock makes overlapping refreshes safe.
 """
 
 from __future__ import annotations
@@ -84,12 +86,27 @@ def run_sync(progress_cb: Optional[Callable[[str], None]] = None) -> Dict:
         total_p = total_r = 0
         control_idx_cache: Dict[str, Dict] = {}
         scanned_by_acct: List[tuple] = []  # (csp, account_id, [(control_id, criticality), ...])
+        incomplete: List[str] = []         # accounts whose data was kept as previously saved
+        catalog_limit: Dict[str, str] = {}  # csp -> pagination error from its control catalog
         n = len(accounts)
 
         for i, acct in enumerate(accounts, 1):
             csp, account_id = acct["csp"], acct["id"]
             report(f"Posture [{i}/{n}] {csp} · {account_id}")
-            prows, scanned = _collect_posture(gw, jwt, csp, account_id, control_idx_cache)
+            if csp in catalog_limit:
+                incomplete.append(f"{csp} {account_id}: {catalog_limit[csp]}")
+                continue
+            try:
+                prows, scanned = _collect_posture(gw, jwt, csp, account_id, control_idx_cache)
+            except qualys.PaginationLimitError as e:
+                if csp not in control_idx_cache:
+                    catalog_limit[csp] = f"control catalog: {e}"
+                    msg = catalog_limit[csp]
+                else:
+                    msg = f"posture: {e}"
+                logger.warning("sync: %s %s skipped, saved data kept (%s)", csp, account_id, msg)
+                incomplete.append(f"{csp} {account_id}: {msg}")
+                continue
             if prows:
                 total_p += db.write_account_posture(snapshot_date, account_id, csp, prows)
                 db.set_setting("last_sync", datetime.now().isoformat())
@@ -99,7 +116,7 @@ def run_sync(progress_cb: Optional[Callable[[str], None]] = None) -> Dict:
         # Diagnostic summary for the common "dashboard is empty" case: accounts were found but Qualys
         # returned no CSPM posture for any of them. Persist a human note so the UI/API can explain it
         # instead of a bare "No snapshot yet".
-        if n > 0 and total_p == 0:
+        if n > 0 and total_p == 0 and not incomplete:
             note = (f"Enumerated {n} connector account(s) but Qualys returned 0 CSPM evaluations. "
                     "Likely causes: the connectors have only AssetView enabled (not CSPM / Cloud "
                     "Security Posture Management), CSPM is enabled but no evaluation has completed "
@@ -113,7 +130,12 @@ def run_sync(progress_cb: Optional[Callable[[str], None]] = None) -> Dict:
         m = len(scanned_by_acct)
         for j, (csp, account_id, scanned) in enumerate(scanned_by_acct, 1):
             report(f"Resources [{j}/{m}] {csp} · {account_id}")
-            rrows = _collect_resources(gw, jwt, csp, account_id, scanned)
+            try:
+                rrows = _collect_resources(gw, jwt, csp, account_id, scanned)
+            except qualys.PaginationLimitError as e:
+                logger.warning("sync: %s %s resources skipped, saved data kept (%s)", csp, account_id, e)
+                incomplete.append(f"{csp} {account_id}: resources: {e}")
+                continue
             # Always write (even empty) so a re-refresh clears stale resources for this account.
             total_r += db.write_account_resources(snapshot_date, account_id, csp, rrows)
             db.set_setting("last_sync", datetime.now().isoformat())
@@ -128,8 +150,15 @@ def run_sync(progress_cb: Optional[Callable[[str], None]] = None) -> Dict:
         pruned = db.prune()
         db.set_setting("last_sync", datetime.now().isoformat())
 
+        if incomplete:
+            note = (f"Refresh incomplete for {len(incomplete)} account(s): a list was longer than the "
+                    f"page limit, so their previously saved data was kept. " + "; ".join(incomplete))
+            logger.warning("sync: %s", note)
+            db.set_setting("last_sync_note", note)
+
         summary = {"ok": True, "date": snapshot_date, "accounts": n,
-                   "posture_rows": total_p, "resource_rows": total_r, "pruned": pruned}
+                   "posture_rows": total_p, "resource_rows": total_r, "pruned": pruned,
+                   "incomplete": incomplete}
         logger.info("sync summary: accounts=%d posture_rows=%d resource_rows=%d pruned=%d",
                     n, total_p, total_r, pruned)
         report("Done")
@@ -178,6 +207,8 @@ def _collect_posture(gw: str, jwt: str, csp: str, account_id: str,
     catalog = control_idx_cache[csp]
     try:
         evals = qualys.cspm_posture(gw, jwt, csp, account_id)
+    except qualys.PaginationLimitError:
+        raise
     except Exception as e:  # noqa: BLE001
         logger.warning("posture fetch failed for %s/%s: %s — skipping account", csp, account_id, e)
         return [], []
@@ -212,6 +243,8 @@ def _collect_resources(gw: str, jwt: str, csp: str, account_id: str, scanned: Li
     for cid, criticality in scanned:
         try:
             raw_resources = qualys.cspm_posture_resources(gw, jwt, csp, account_id, cid)
+        except qualys.PaginationLimitError:
+            raise
         except Exception as e:  # noqa: BLE001
             logger.warning("resource fetch failed %s/%s/%s: %s", csp, account_id, cid, e)
             raw_resources = []
