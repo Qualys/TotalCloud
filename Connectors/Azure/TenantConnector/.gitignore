@@ -1,7 +1,5 @@
-# Credentials: copy config.example.json to config.json. Never commit config.json.
 config.json
 
-# Run output (connector inventories, state and reports)
 logs/
 connector_state_*.csv
 connector_delete_*.csv
