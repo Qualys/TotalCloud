@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't include credentials or data from your environment.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options:
+        - "AWS Snapshot Based Assessment"
+        - "Cloud Native Security Integrations"
+        - "Connectors"
+        - "FlexScan"
+        - "TotalCloud CSPM Splunk Integration"
+        - "cspm-controls-remediation-report"
+        - "qlu-resource-discovery-tools"
+        - "qualys-posture-dashboard"
+        - "scan-lambda-using-qscanner"
+        - "tc-unified-deployment"
+        - "Other / not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds you use today
