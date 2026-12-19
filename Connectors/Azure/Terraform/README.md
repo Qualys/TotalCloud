@@ -29,7 +29,11 @@ This Terraform configuration sets up an Azure AD Application, creates a Service 
 
 3. **Create a `terraform.tfvars` File**
 
-   Create a `terraform.tfvars` file in the root directory to specify your variables:
+   Copy the template and set your variables (`terraform.tfvars` is git-ignored, so your values stay local):
+
+    ```bash
+    cp terraform.tfvars.example terraform.tfvars
+    ```
 
     ```hcl
     subscription_id = "your-subscription-id"

@@ -1,9 +1,4 @@
-# Python
-.venv/
-__pycache__/
-*.pyc
-
-# Local data + secrets (NEVER commit)
+# Local data and secrets: never commit
 backend/data/
 data/
 *.db
@@ -11,19 +6,10 @@ data/
 *.db-shm
 secret.key
 
-# Node
-frontend/node_modules/
+# Frontend build cache
 frontend/.tsbuild/
-*.tsbuildinfo
-# NOTE: frontend/dist/ is intentionally NOT ignored — the pre-built UI is committed so the
-# app runs with zero Node/npm on the customer's machine (run.sh serves it as-is). Rebuild with
-# `cd frontend && npm ci && npm run build` only when the frontend source changes.
-
-# Editors / OS
-.DS_Store
-.idea/
-.vscode/
-*.log
+# frontend/dist/ is committed on purpose: the pre-built UI lets the app run without Node/npm.
+# Rebuild it with `cd frontend && npm ci && npm run build` only when the frontend source changes.
 
 # Background-mode runtime
 .qpd.pid
